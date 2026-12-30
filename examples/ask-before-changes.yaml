@@ -1,0 +1,16 @@
+# Look freely, ask before anything that changes something, and never run shell commands.
+version: 1
+default: ask
+rules:
+  - id: no-shell
+    tool: "*shell*"
+    action: deny
+  - id: look
+    tool: "get_*"
+    action: allow
+  - id: search
+    tool: "search_*"
+    action: allow
+  - id: look-list
+    tool: "list_*"
+    action: allow

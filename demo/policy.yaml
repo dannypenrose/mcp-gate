@@ -1,0 +1,20 @@
+version: 1
+default: ask
+rules:
+  - id: no-secret-files
+    tool: read_file
+    when:
+      path: {under_path: /etc}
+    action: deny
+  - id: reads
+    tool: read_file
+    action: allow
+  - id: config
+    tool: get_config
+    action: allow
+  - id: send-needs-a-human
+    tool: send_email
+    action: ask
+redact:
+  - id: demo-keys
+    pattern: 'sk-demo-[A-Za-z0-9]+'

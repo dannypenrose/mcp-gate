@@ -1,0 +1,16 @@
+# A file server the agent may read from, but never write to, and never near your secrets.
+# It assumes the server names its path argument `path`; adjust the key to match your server.
+version: 1
+default: deny
+rules:
+  - id: no-secrets
+    tool: "*"
+    when:
+      path: {regex: '(^|/)(\.ssh|\.aws|\.gnupg)(/|$)|\.env$'}
+    action: deny
+  - id: reads
+    tool: "read_*"
+    action: allow
+  - id: listing
+    tool: "list_*"
+    action: allow
