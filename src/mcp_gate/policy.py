@@ -98,7 +98,7 @@ def _fold(path: str) -> str:
 
 
 def normalise_path(path: str) -> str:
-    """Expand ``~``, make absolute, resolve ``..`` and symlinks, so spellings cannot dodge a rule."""
+    """Expand ``~``, make absolute, resolve ``..`` and symlinks, so no spelling dodges a rule."""
     if "\x00" in path:
         raise ValueError("path contains a NUL byte")
     return _fold(os.path.realpath(os.path.expanduser(path)))
