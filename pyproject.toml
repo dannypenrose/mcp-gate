@@ -36,7 +36,11 @@ Changelog = "https://github.com/dannypenrose/mcp-gate/blob/main/CHANGELOG.md"
 mcp-gate = "mcp_gate.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = [
+  "pytest>=8",
+  "ruff>=0.8",
+  "chainlog @ git+https://github.com/dannypenrose/chainlog@v0.1.0",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/mcp_gate"]
