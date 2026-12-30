@@ -54,39 +54,48 @@ def call(name, args):
     return text(f"unknown tool {name}", True)
 
 
+def handle(msg):
+    """The reply to one message, or None for a notification."""
+    method, mid = msg.get("method"), msg.get("id")
+    if method == "initialize":
+        return {
+            "jsonrpc": "2.0",
+            "id": mid,
+            "result": {
+                "protocolVersion": "2025-06-18",
+                "capabilities": {"tools": {}},
+                "serverInfo": {"name": "fake", "version": "1"},
+            },
+        }
+    if method == "tools/list":
+        return {"jsonrpc": "2.0", "id": mid, "result": {"tools": TOOLS}}
+    if method == "tools/call":
+        params = msg["params"]
+        if RECEIVED:
+            with open(RECEIVED, "a", encoding="utf-8") as handle_:
+                handle_.write(json.dumps(params, sort_keys=True) + "\n")
+        return {
+            "jsonrpc": "2.0",
+            "id": mid,
+            "result": call(params["name"], params.get("arguments", {})),
+        }
+    if method == "ping":
+        return {"jsonrpc": "2.0", "id": mid, "result": {}}
+    if mid is not None:
+        return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": "no such method"}}
+    return None
+
+
 for line in sys.stdin:
     line = line.strip()
     if not line:
         continue
     msg = json.loads(line)
-    method, mid = msg.get("method"), msg.get("id")
-    if method == "initialize":
-        send(
-            {
-                "jsonrpc": "2.0",
-                "id": mid,
-                "result": {
-                    "protocolVersion": "2025-06-18",
-                    "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "fake", "version": "1"},
-                },
-            }
-        )
-    elif method == "tools/list":
-        send({"jsonrpc": "2.0", "id": mid, "result": {"tools": TOOLS}})
-    elif method == "tools/call":
-        params = msg["params"]
-        if RECEIVED:
-            with open(RECEIVED, "a", encoding="utf-8") as handle:
-                handle.write(json.dumps(params, sort_keys=True) + "\n")
-        send(
-            {
-                "jsonrpc": "2.0",
-                "id": mid,
-                "result": call(params["name"], params.get("arguments", {})),
-            }
-        )
-    elif method == "ping":
-        send({"jsonrpc": "2.0", "id": mid, "result": {}})
-    elif mid is not None:
-        send({"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": "no such method"}})
+    if isinstance(msg, list):
+        replies = [r for r in map(handle, msg) if r is not None]
+        if replies:
+            send(replies)
+    else:
+        reply = handle(msg)
+        if reply is not None:
+            send(reply)

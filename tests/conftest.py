@@ -4,7 +4,6 @@ import fcntl
 import json
 import os
 import queue
-import select
 import shutil
 import signal
 import subprocess
@@ -95,6 +94,21 @@ class GateProc:
         threading.Thread(target=self._pump, daemon=True).start()
         self._next_id = 100
         self.tty_text = ""
+        if tty:
+            # Always drain the terminal: a process that leads a session cannot finish exiting on
+            # macOS while output it wrote to its terminal is still unread.
+            threading.Thread(target=self._drain_tty, daemon=True).start()
+
+    def _drain_tty(self) -> None:
+        master = self.master
+        while True:
+            try:
+                data = os.read(master, 4096)
+            except OSError:
+                return
+            if not data:
+                return
+            self.tty_text += data.decode("utf-8", "replace")
 
     def _pump(self) -> None:
         assert self.proc.stdout is not None
@@ -167,15 +181,9 @@ class GateProc:
     def tty_wait_for(self, text: str, timeout: float = TIMEOUT) -> str:
         deadline = time.monotonic() + timeout
         while text not in self.tty_text:
-            left = deadline - time.monotonic()
-            if left <= 0:
+            if time.monotonic() > deadline:
                 pytest.fail(f"never saw {text!r} on the terminal; saw {self.tty_text!r}")
-            ready, _, _ = select.select([self.master], [], [], min(left, 0.2))
-            if ready:
-                try:
-                    self.tty_text += os.read(self.master, 4096).decode("utf-8", "replace")
-                except OSError:
-                    break
+            time.sleep(0.02)
         return self.tty_text
 
     def tty_type(self, text: str) -> None:
@@ -219,8 +227,11 @@ class GateProc:
         if self.proc.poll() is None:
             self.proc.kill()
         if self.master >= 0:
-            os.close(self.master)
-            self.master = -1
+            master, self.master = self.master, -1
+            try:
+                os.close(master)
+            except OSError:
+                pass
 
 
 @pytest.fixture
