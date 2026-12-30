@@ -13,3 +13,6 @@ build/
 *.log
 demo/work/
 uv.lock.bak
+demo-audit.jsonl
+audit.jsonl
+chained.jsonl
